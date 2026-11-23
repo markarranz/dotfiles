@@ -67,7 +67,7 @@ OLD = "value"
                 self.assertTrue(data["features"]["multi_agent_v2"])
                 self.assertEqual(data["sandbox_workspace_write"]["writable_roots"], ["/tmp/keep"])
                 self.assertTrue(data["plugins"]["local-plugin"]["enabled"])
-                self.assertFalse(data["desktop"]["external-agent-import-sync-enabled"])
+                self.assertTrue(data["desktop"]["external-agent-import-sync-enabled"])
                 self.assertEqual(data["desktop"]["followUpQueueMode"], "steer")
                 self.assertTrue(data["tui"]["screen_reader_detection_done"])
                 usage_items = {
@@ -81,7 +81,8 @@ OLD = "value"
                 self.assertEqual(len(data["tui"]["status_line"]), 8 if for_work else 12)
                 self.assertNotIn("circleci", data.get("mcp_servers", {}))
                 self.assertEqual(run_modifier(script, output), output)
-                tomllib.loads(run_modifier(script, ""))
+                empty = tomllib.loads(run_modifier(script, ""))
+                self.assertNotIn("external-agent-import-sync-enabled", empty.get("desktop", {}))
 
 
     def test_valid_toml_forms_preserve_unmanaged_values(self):
@@ -98,7 +99,7 @@ screen_reader_detection_done = true
             '''"web_search" = "disabled"
 tui.notifications = false
 features = { hooks = false, custom = true }
-[ 'plugins' . 'browser-use@openai-bundled' ] # retired plugin
+[ 'plugins' . 'browser-use@openai-bundled' ] # local preference
 enabled = true
 [ 'plugins' . 'circleci@openai-curated' ] # local preference
 enabled = false
@@ -135,7 +136,10 @@ text = "unicode é and control \\u007f"
                             self.assertEqual(data[key], original[key])
                     self.assertTrue(data["tui"].get("screen_reader_detection_done", True))
                     self.assertTrue(data["features"].get("custom", True))
-                    self.assertNotIn("browser-use@openai-bundled", data["plugins"])
+                    self.assertEqual(
+                        data["plugins"].get("browser-use@openai-bundled"),
+                        original.get("plugins", {}).get("browser-use@openai-bundled"),
+                    )
                     if "plugins" in original:
                         self.assertEqual(data["plugins"]["circleci@openai-curated"]["local"], "keep")
                     if "mcp_servers" in original:
