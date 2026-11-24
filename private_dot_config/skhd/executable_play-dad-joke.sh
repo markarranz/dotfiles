@@ -9,6 +9,15 @@ error() {
   printf 'play-dad-joke: %s\n' "$*" >&2
 }
 
+append_joke_log() (
+  local log_dir timestamp
+  log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/skhd"
+  umask 077
+  timestamp="$(date -u '+%Y-%m-%dT%H:%M:%SZ')" &&
+    mkdir -p "$log_dir" &&
+    printf '%s\t%s\n' "$timestamp" "$1" >> "$log_dir/dad-jokes.log"
+)
+
 audiotoolbox_device_index() {
   local device_name ffmpeg_output
   device_name="$1"
@@ -125,6 +134,10 @@ joke="$(
 if [ -z "$joke" ]; then
   error "empty joke response"
   exit 1
+fi
+
+if ! append_joke_log "$joke"; then
+  error "could not append to dad-jokes.log"
 fi
 
 tts_text="$joke"

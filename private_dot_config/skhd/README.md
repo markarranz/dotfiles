@@ -15,6 +15,8 @@
 
 Dad jokes sent to ElevenLabs include a one-second pause before high-confidence punchlines. Question-and-answer jokes, final-sentence punchlines, and late contrast pivots are detected; ambiguous jokes are left unchanged.
 
+`Hyper+j` appends a UTC timestamp and the joke text to `${XDG_STATE_HOME:-$HOME/.local/state}/skhd/dad-jokes.log` after each successful fetch, even if playback fails. The log stays outside the chezmoi source tree.
+
 ## Key Bindings
 
 ### Application Launchers
