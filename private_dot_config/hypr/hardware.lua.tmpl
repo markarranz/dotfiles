@@ -51,7 +51,7 @@ hl.bind("SUPER + XF86LaunchB", hl.dsp.exec_cmd("grimblast copysave output"), { d
 hl.bind("ALT + XF86LaunchB", hl.dsp.exec_cmd("grimblast edit output"), { description = "Edit output screenshot" })
 {{- else if eq .chassisType "desktop" }}
 hl.monitor({
-    output = "DP-1",
+    output = "desc:Acer Technologies X38 P #ASMApFm50Trd",
     mode = "3840x1600@174.97",
     position = "0x0",
     scale = 1,
@@ -59,10 +59,31 @@ hl.monitor({
     cm = "auto",
 })
 
+hl.monitor({
+    output = "desc:ASUSTek COMPUTER INC ROG XG27AQNGV #BwAGExoPAgT/",
+    mode = "2560x1440@359.98",
+    position = "auto",
+    scale = 1,
+    bitdepth = 10,
+    cm = "hdr",
+    sdrbrightness = 1.1,
+})
+
+hl.monitor({
+    output = "",
+    mode = "preferred",
+    position = "auto",
+    scale = 1,
+})
+
 hl.config({
     general = {
         gaps_in = 5,
         gaps_out = 5,
+    },
+
+    misc = {
+        vrr = 1,
     },
 })
 
