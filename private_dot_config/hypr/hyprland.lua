@@ -7,6 +7,8 @@ local terminal = "kitty --single-instance"
 local file_manager = "nautilus"
 local menu = "nc -U " .. runtime_dir .. "/walker/walker.sock"
 local browser = "firefox"
+local gaming_workspace = "Gaming"
+local gaming_selector = "name:" .. gaming_workspace
 local focus_or_launch = home .. "/.config/hypr/scripts/focus-or-launch"
 
 local function bind(keys, dispatcher, description, opts)
@@ -156,12 +158,13 @@ bind(main_mod .. " + SHIFT + L", hl.dsp.window.move({ direction = "right" }))
 bind(main_mod .. " + ALT + H", hl.dsp.focus({ workspace = "-1" }))
 bind(main_mod .. " + ALT + L", hl.dsp.focus({ workspace = "+1" }))
 
-for i = 1, 10 do
-	local key = i % 10
-
-	bind(main_mod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-	bind(main_mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
+for i = 1, 9 do
+	bind(main_mod .. " + " .. i, hl.dsp.focus({ workspace = i }))
+	bind(main_mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
+
+bind(main_mod .. " + G", hl.dsp.focus({ workspace = gaming_selector }), "Focus Gaming")
+bind(main_mod .. " + SHIFT + G", hl.dsp.window.move({ workspace = gaming_selector }), "Move window to Gaming")
 
 bind(main_mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
 bind(main_mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
@@ -263,11 +266,11 @@ hl.window_rule({
 hl.window_rule({
 	name = "steam-game-workspace",
 	match = { class = "^(gamescope|steam_app_[0-9]+)$" },
-	workspace = "10",
+	workspace = gaming_selector,
 })
 
 hl.on("window.close", function(window)
-	if not window.workspace or window.workspace.id ~= 10 then
+	if not window.workspace or window.workspace.name ~= gaming_workspace then
 		return
 	end
 	if window.class ~= "gamescope" and not window.class:match("^steam_app_%d+$") then
@@ -277,7 +280,7 @@ hl.on("window.close", function(window)
 	-- Check after Hyprland removes the closing window.
 	hl.timer(function()
 		local active_workspace = hl.get_active_workspace()
-		if active_workspace and active_workspace.id == 10 and #hl.get_workspace_windows(10) == 0 then
+		if active_workspace and active_workspace.name == gaming_workspace and #hl.get_workspace_windows(gaming_selector) == 0 then
 			hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
 		end
 	end, { timeout = 1, type = "oneshot" })
