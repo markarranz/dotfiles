@@ -1,0 +1,7 @@
+[Unit]
+Description=Warn when root filesystem space is low
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.config/systemd/user/storage-space-alert.py
+StateDirectory=storage-space-alert

@@ -23,7 +23,6 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("uwsm app -- ashell")
 	hl.exec_cmd("uwsm app -- walker --gapplication-service")
 	hl.exec_cmd("uwsm app -- kitty --single-instance")
-	hl.exec_cmd("uwsm app -- " .. home .. "/.config/hypr/scripts/discord-game-mode")
 end)
 
 hl.config({
@@ -262,7 +261,24 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	name = "gamescope-workspace",
-	match = { class = "^(gamescope)$" },
+	name = "steam-game-workspace",
+	match = { class = "^(gamescope|steam_app_[0-9]+)$" },
 	workspace = "10",
 })
+
+hl.on("window.close", function(window)
+	if not window.workspace or window.workspace.id ~= 10 then
+		return
+	end
+	if window.class ~= "gamescope" and not window.class:match("^steam_app_%d+$") then
+		return
+	end
+
+	-- Check after Hyprland removes the closing window.
+	hl.timer(function()
+		local active_workspace = hl.get_active_workspace()
+		if active_workspace and active_workspace.id == 10 and #hl.get_workspace_windows(10) == 0 then
+			hl.dispatch(hl.dsp.focus({ workspace = "previous" }))
+		end
+	end, { timeout = 1, type = "oneshot" })
+end)
