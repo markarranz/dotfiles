@@ -62,7 +62,7 @@ function homeRowMods() {
       from: {key_code: letter, modifiers: {optional: ["any"]}},
       to: [set(name, 1), set("__layer", 1), set(start, 1), set(replay, 1)],
       to_after_key_up: [set(name, 0), set("__layer", 0), set(start, 0)],
-      to_if_alone: [key(letter)],
+      to_if_alone: [set(replay, 0), key(letter)],
       to_if_held_down: [set(start, 0), {key_code: mod, lazy: false, modifiers: []}]
     });
 
