@@ -59,8 +59,10 @@ hl.monitor({
     cm = "auto",
 })
 
+local primary_monitor = "desc:ASUSTek COMPUTER INC ROG XG27AQNGV #BwAGExoPAgT/"
+
 hl.monitor({
-    output = "desc:ASUSTek COMPUTER INC ROG XG27AQNGV #BwAGExoPAgT/",
+    output = primary_monitor,
     mode = "2560x1440@359.98",
     position = "0x0",
     scale = 1,
@@ -68,6 +70,9 @@ hl.monitor({
     cm = "srgb",
     sdrbrightness = 1.1,
 })
+
+hl.workspace_rule({ workspace = "1", monitor = primary_monitor, default = true })
+hl.workspace_rule({ workspace = "10", monitor = primary_monitor })
 
 hl.monitor({
     output = "desc:LG Electronics LG ULTRAGEAR 107MXSK7X374",
@@ -87,6 +92,10 @@ hl.config({
     general = {
         gaps_in = 5,
         gaps_out = 5,
+    },
+
+    cursor = {
+        default_monitor = "DP-3",
     },
 
     misc = {
