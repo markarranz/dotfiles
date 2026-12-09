@@ -147,6 +147,22 @@ text = "unicode é and control \\u007f"
                         self.assertEqual(data["mcp_servers"]["keep"], original["mcp_servers"]["keep"])
                     self.assertEqual(run_modifier(script, output), output)
 
+    def test_unchanged_settings_preserve_original_bytes(self):
+        script = subprocess.check_output(
+            ["chezmoi", "execute-template", "--file",
+             str(ROOT / "private_dot_codex/modify_private_config.toml.tmpl")], text=True,
+        )
+        canonical = run_modifier(script, "")
+        formatted = (
+            "# Local preferences\n"
+            + canonical.replace('["features"]', '[features] # managed flags')
+        ).rstrip("\n").replace("\n", "\r\n").encode("utf-8")
+        self.assertEqual(tomllib.loads(formatted.decode()), tomllib.loads(canonical))
+        self.assertEqual(
+            subprocess.check_output([sys.executable, "-c", script], input=formatted),
+            formatted,
+        )
+
     def test_invalid_input_emits_no_replacement(self):
         script = subprocess.check_output(
             ["chezmoi", "execute-template", "--file",
