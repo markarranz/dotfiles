@@ -82,7 +82,9 @@ MANAGED_PLUGINS = {
 }
 
 
-config = tomllib.loads(sys.stdin.read())
+original = sys.stdin.buffer.read()
+config = tomllib.loads(original.decode("utf-8"))
+before = table_lines(config)
 
 set_value(config, None, "cli_auth_credentials_store", quote("keyring"))
 set_value(config, None, "web_search", quote("live"))
@@ -124,6 +126,10 @@ for plugin, enabled in MANAGED_PLUGINS.items():
 remove_section(config, "mcp_servers.circleci.env")
 remove_section(config, "mcp_servers.circleci")
 
-output = "\n".join(table_lines(config)).rstrip() + "\n"
-tomllib.loads(output)
-sys.stdout.write(output)
+after = table_lines(config)
+if after == before:
+    sys.stdout.buffer.write(original)
+else:
+    output = "\n".join(after).rstrip() + "\n"
+    tomllib.loads(output)
+    sys.stdout.buffer.write(output.encode("utf-8"))
