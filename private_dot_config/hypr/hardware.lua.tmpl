@@ -79,6 +79,8 @@ hl.monitor({
     mode = "2560x1440@164.96",
     position = "2560x0",
     scale = 1,
+    -- Work around NVIDIA modeset failures on this output at startup.
+    supports_hdr = -1,
 })
 
 hl.monitor({
