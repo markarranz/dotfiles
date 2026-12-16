@@ -40,7 +40,7 @@ The main config now uses native Hyprland Lua (`hyprland.lua`), with hardware-spe
 | `hyprland.lua` | Main compositor config (Lua: keybindings, rules, appearance, autostart) |
 | `hardware.lua.tmpl` | Hardware-specific overrides (monitor, gaps, blur, touchpad, screenshots) |
 | `hyprlock.conf.tmpl` | Lock screen appearance (background image, clock, input field) |
-| `hypridle.conf` | Idle timers: dim at 2.5 min, lock at 5 min, screen off at 5.5 min, suspend at 10 min |
+| `hypridle.conf` | Idle timers: dim at 2.5 min, lock at 5 min, screensaver after 5 min if still unlocked, suspend at 10 min |
 | `hyprpaper.conf` | Wallpaper assignment |
 | `hyprsunset.conf` | Color temperature schedule (6000 K daytime, 4000 K evening) |
 | `scripts/kbbacklight` | Keyboard backlight brightness control script |
@@ -50,3 +50,28 @@ The main config now uses native Hyprland Lua (`hyprland.lua`), with hardware-spe
 
 - **ashell** -- status bar / system panel
 - **walker** -- application launcher daemon (listens on a Unix socket)
+
+### Rocket League screensaver
+
+Hypridle starts the overlay after 301 seconds without keyboard or pointer input.
+The extra second lets Hyprlock start first when the session can lock normally.
+The overlay skips a locked session, visible Steam games, Gamescope and visible
+windows that inhibit idle. Ashell's manual inhibitor still allows the overlay.
+The screensaver does not lock the session.
+
+One FFmpeg decoder plays shuffled, muted clips on both screens. At 20 minutes
+of total idle time the overlay turns black. An empty cache gives a black
+screen immediately. Keyboard or pointer activity stops the service.
+
+On Arch, install the dependencies in `install.sh`, apply the dotfiles, then run
+`systemctl --user enable --now hypr-screensaver-cache.timer` and
+`systemctl --user start --no-block hypr-screensaver-cache.service`.
+The timer checks the EditTim and Rocket League FX uploads every six hours.
+It keeps up to three regular videos per channel in
+`${XDG_CACHE_HOME:-~/.cache}/hypr-screensaver`. Downloads use a single staging
+slot. Each video is limited to 720p and 288 MiB. The updater budgets 2 GiB
+including staging and checks for 10 GiB of remaining free space before each
+download. It validates the video stream before replacing an older clip.
+
+Check refresh failures with `journalctl --user -u hypr-screensaver-cache.service`.
+Disable automatic downloads with `systemctl --user disable --now hypr-screensaver-cache.timer`.

@@ -1,0 +1,6 @@
+[Unit]
+Description=Rocket League video and black screensaver for Hyprland
+PartOf=graphical-session.target hypridle.service
+
+[Service]
+ExecStart=%h/.config/hypr/scripts/screensaver

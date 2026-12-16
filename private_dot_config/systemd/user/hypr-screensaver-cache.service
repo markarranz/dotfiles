@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Rocket League screensaver videos
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/hypr/scripts/screensaver-cache
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+UMask=0077

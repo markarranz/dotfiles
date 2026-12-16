@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+import json
+import os
+import random
+import subprocess
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+import cairo
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk
+from gi.repository import GtkLayerShell as Layer
+
+CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "hypr-screensaver"
+WIDTH, HEIGHT = 1280, 720
+VIDEO_SECONDS = 20 * 60 - 301
+
+
+class Playlist:
+    def __init__(self, windows):
+        self.windows = windows
+        self.frame = None
+        self.decoder = None
+        self.frames = deque(maxlen=1)
+        GLib.timeout_add(16, self.present)
+        self.finished = False
+        for window in windows:
+            window.connect("draw", self.draw)
+        GLib.timeout_add_seconds(VIDEO_SECONDS, self.finish)
+        threading.Thread(target=self.play, daemon=True).start()
+
+    def draw(self, window, context):
+        if self.frame is not None:
+            context.scale(
+                window.get_allocated_width() / WIDTH,
+                window.get_allocated_height() / HEIGHT,
+            )
+            context.set_source_surface(self.frame)
+            context.paint()
+        return True
+
+    def present(self):
+        if self.finished:
+            return False
+        if not self.frames:
+            return True
+        data = self.frames.pop()
+        self.frame = cairo.ImageSurface.create_for_data(
+            data, cairo.FORMAT_RGB24, WIDTH, HEIGHT
+        )
+        for window in self.windows:
+            window.queue_draw()
+        return True
+
+    def finish(self):
+        self.finished = True
+        if self.decoder and self.decoder.poll() is None:
+            self.decoder.kill()
+        self.frame = None
+        for window in self.windows:
+            window.queue_draw()
+        return False
+
+    def play(self):
+        while not self.finished:
+            clips = list(CACHE.glob("*.video"))
+            random.shuffle(clips)
+            played = False
+            for clip in clips:
+                if self.finished:
+                    return
+                if not clip.is_file():
+                    continue
+                # Both displays share one decoder. Drop late frames instead of queuing them.
+                cmd = [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-loglevel",
+                    "error",
+                    "-threads",
+                    "3",
+                    "-i",
+                    str(clip),
+                    "-an",
+                    "-vf",
+                    "fps=30,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
+                    "-pix_fmt",
+                    "bgr0",
+                    "-f",
+                    "rawvideo",
+                    "-",
+                ]
+                with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+                    self.decoder = proc
+                    deadline = None
+                    while not self.finished:
+                        data = bytearray(WIDTH * HEIGHT * 4)
+                        if proc.stdout.readinto(data) != len(data):
+                            break
+                        played = True
+                        now = time.monotonic()
+                        deadline = max(deadline or now, now - 0.1)
+                        if deadline >= now - 1 / 30:
+                            time.sleep(max(0, deadline - now))
+                            self.frames.append(data)
+                        deadline += 1 / 30
+            if not played:
+                GLib.idle_add(self.finish)
+                return
+
+
+def should_blank():
+    if (
+        subprocess.run(
+            ["pgrep", "-x", "hyprlock"], check=False, stdout=subprocess.DEVNULL
+        ).returncode
+        == 0
+    ):
+        return False
+
+    # Controller input does not reset Hypridle's keyboard and pointer timer.
+    clients = json.loads(
+        subprocess.check_output(["hyprctl", "-j", "clients"], timeout=3)
+    )
+    return not any(
+        client["visible"]
+        and (
+            client["class"].startswith("steam_app_")
+            or client["class"] == "gamescope"
+            or client["inhibitingIdle"]
+        )
+        for client in clients
+    )
+
+
+def blank(monitor):
+    window = Gtk.Window()
+    Layer.init_for_window(window)
+    Layer.set_namespace(window, "idle-screensaver")
+    Layer.set_monitor(window, monitor)
+    Layer.set_layer(window, Layer.Layer.OVERLAY)
+    Layer.set_exclusive_zone(window, -1)
+    Layer.set_keyboard_mode(window, Layer.KeyboardMode.EXCLUSIVE)
+    for edge in (Layer.Edge.TOP, Layer.Edge.BOTTOM, Layer.Edge.LEFT, Layer.Edge.RIGHT):
+        Layer.set_anchor(window, edge, True)
+
+    style = Gtk.CssProvider()
+    style.load_from_data(b"window { background: black; }")
+    window.get_style_context().add_provider(
+        style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+    for event in ("key-press-event", "button-press-event", "scroll-event"):
+        window.connect(event, lambda *_: Gtk.main_quit())
+    window.show_all()
+    cursor = Gdk.Cursor.new_for_display(
+        window.get_display(), Gdk.CursorType.BLANK_CURSOR
+    )
+    window.get_window().set_cursor(cursor)
+    return window
+
+
+if __name__ == "__main__" and should_blank():
+    display = Gdk.Display.get_default()
+    windows = [blank(display.get_monitor(i)) for i in range(display.get_n_monitors())]
+    if windows:
+        playlist = Playlist(windows)
+        Gtk.main()
+        playlist.finish()
