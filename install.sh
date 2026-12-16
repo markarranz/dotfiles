@@ -136,12 +136,11 @@ PACMAN_PACKAGES=(
   hyprland
   hyprlock
   hypridle
-  gtk3
-  gtk-layer-shell
+  gtk4
+  gtk4-layer-shell
   ffmpeg
   yt-dlp
   nodejs
-  python-cairo
   python-gobject
   hyprpaper
   hyprsunset

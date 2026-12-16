@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import ctypes
 import json
 import os
 import random
@@ -8,68 +9,73 @@ import time
 from collections import deque
 from pathlib import Path
 
-import cairo
 import gi
 
-gi.require_version("Gdk", "3.0")
-gi.require_version("Gtk", "3.0")
-gi.require_version("GtkLayerShell", "0.1")
+# Layer shell must load its Wayland hooks before GTK.
+ctypes.CDLL("libgtk4-layer-shell.so.0", mode=ctypes.RTLD_GLOBAL)
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gdk, GLib, Gtk
-from gi.repository import GtkLayerShell as Layer
+from gi.repository import Gtk4LayerShell as Layer
 
 CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "hypr-screensaver"
-WIDTH, HEIGHT = 1280, 720
+WIDTH, HEIGHT, FPS = 2560, 1440, 60
 VIDEO_SECONDS = 20 * 60 - 301
+
+
+def video_builder():
+    # Rec. 709 limited-range YUV420, with separate Y, U and V planes.
+    color = Gdk.CicpParams()
+    color.set_color_primaries(1)
+    color.set_transfer_function(1)
+    color.set_matrix_coefficients(1)
+    color.set_range(Gdk.CicpRange.NARROW)
+    builder = Gdk.MemoryTextureBuilder()
+    builder.set_width(WIDTH)
+    builder.set_height(HEIGHT)
+    builder.set_format(Gdk.MemoryFormat.G8_B8_R8_420)
+    builder.set_color_state(color.build_color_state())
+    pixels = WIDTH * HEIGHT
+    for i, offset in enumerate((0, pixels, pixels + pixels // 4)):
+        builder.set_offset(i, offset)
+        builder.set_stride_for_plane(i, WIDTH if i == 0 else WIDTH // 2)
+    return builder
 
 
 class Playlist:
     def __init__(self, windows):
         self.windows = windows
-        self.frame = None
+        self.builder = video_builder()
         self.decoder = None
         self.frames = deque(maxlen=1)
-        GLib.timeout_add(16, self.present)
+        windows[0].add_tick_callback(self.present)
         self.finished = False
-        for window in windows:
-            window.connect("draw", self.draw)
         GLib.timeout_add_seconds(VIDEO_SECONDS, self.finish)
         threading.Thread(target=self.play, daemon=True).start()
 
-    def draw(self, window, context):
-        if self.frame is not None:
-            context.scale(
-                window.get_allocated_width() / WIDTH,
-                window.get_allocated_height() / HEIGHT,
-            )
-            context.set_source_surface(self.frame)
-            context.paint()
-        return True
-
-    def present(self):
+    def present(self, *_):
         if self.finished:
             return False
-        if not self.frames:
-            return True
-        data = self.frames.pop()
-        self.frame = cairo.ImageSurface.create_for_data(
-            data, cairo.FORMAT_RGB24, WIDTH, HEIGHT
-        )
-        for window in self.windows:
-            window.queue_draw()
+        if self.frames:
+            self.builder.set_bytes(GLib.Bytes.new(self.frames.pop()))
+            texture = self.builder.build()
+            for window in self.windows:
+                window.get_child().set_paintable(texture)
         return True
 
     def finish(self):
         self.finished = True
         if self.decoder and self.decoder.poll() is None:
             self.decoder.kill()
-        self.frame = None
+        self.frames.clear()
         for window in self.windows:
-            window.queue_draw()
+            window.get_child().set_paintable(None)
         return False
 
     def play(self):
         while not self.finished:
-            clips = list(CACHE.glob("*.video"))
+            clips = list(CACHE.glob("rlfx-*.video"))
             random.shuffle(clips)
             played = False
             for clip in clips:
@@ -83,15 +89,22 @@ class Playlist:
                     "-nostdin",
                     "-loglevel",
                     "error",
+                    "-hwaccel",
+                    "auto",
                     "-threads",
-                    "3",
+                    "6",
+                    "-filter_threads",
+                    "4",
                     "-i",
                     str(clip),
                     "-an",
                     "-vf",
-                    "fps=30,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2",
+                    (
+                        f"fps={FPS},scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv:flags=lanczos,"
+                        f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2"
+                    ),
                     "-pix_fmt",
-                    "bgr0",
+                    "yuv420p",
                     "-f",
                     "rawvideo",
                     "-",
@@ -100,16 +113,15 @@ class Playlist:
                     self.decoder = proc
                     deadline = None
                     while not self.finished:
-                        data = bytearray(WIDTH * HEIGHT * 4)
-                        if proc.stdout.readinto(data) != len(data):
+                        data = proc.stdout.read(WIDTH * HEIGHT * 3 // 2)
+                        if len(data) != WIDTH * HEIGHT * 3 // 2:
                             break
                         played = True
                         now = time.monotonic()
-                        deadline = max(deadline or now, now - 0.1)
-                        if deadline >= now - 1 / 30:
-                            time.sleep(max(0, deadline - now))
-                            self.frames.append(data)
-                        deadline += 1 / 30
+                        deadline = max(deadline or now, now - 1 / FPS)
+                        time.sleep(max(0, deadline - now))
+                        self.frames.append(data)
+                        deadline += 1 / FPS
             if not played:
                 GLib.idle_add(self.finish)
                 return
@@ -150,25 +162,34 @@ def blank(monitor):
     for edge in (Layer.Edge.TOP, Layer.Edge.BOTTOM, Layer.Edge.LEFT, Layer.Edge.RIGHT):
         Layer.set_anchor(window, edge, True)
 
-    style = Gtk.CssProvider()
-    style.load_from_data(b"window { background: black; }")
-    window.get_style_context().add_provider(
-        style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-    )
-    for event in ("key-press-event", "button-press-event", "scroll-event"):
-        window.connect(event, lambda *_: Gtk.main_quit())
-    window.show_all()
-    cursor = Gdk.Cursor.new_for_display(
-        window.get_display(), Gdk.CursorType.BLANK_CURSOR
-    )
-    window.get_window().set_cursor(cursor)
+    picture = Gtk.Picture()
+    picture.set_can_shrink(True)
+    window.set_child(picture)
+    window.set_cursor_from_name("none")
+    for controller, event in (
+        (Gtk.EventControllerKey(), "key-pressed"),
+        (Gtk.GestureClick(), "pressed"),
+        (
+            Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.BOTH_AXES),
+            "scroll",
+        ),
+    ):
+        controller.connect(event, lambda *_: loop.quit())
+        window.add_controller(controller)
+    window.present()
     return window
 
 
 if __name__ == "__main__" and should_blank():
+    loop = GLib.MainLoop()
     display = Gdk.Display.get_default()
-    windows = [blank(display.get_monitor(i)) for i in range(display.get_n_monitors())]
+    style = Gtk.CssProvider()
+    style.load_from_string("window { background: black; }")
+    Gtk.StyleContext.add_provider_for_display(
+        display, style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+    windows = [blank(monitor) for monitor in display.get_monitors()]
     if windows:
         playlist = Playlist(windows)
-        Gtk.main()
+        loop.run()
         playlist.finish()

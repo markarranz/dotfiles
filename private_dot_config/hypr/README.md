@@ -59,19 +59,20 @@ The overlay skips a locked session, visible Steam games, Gamescope and visible
 windows that inhibit idle. Ashell's manual inhibitor still allows the overlay.
 The screensaver does not lock the session.
 
-One FFmpeg decoder plays shuffled, muted clips on both screens. At 20 minutes
+One FFmpeg decoder sends the same muted 2560×1440, 60 fps video to both
+screens. Clips play in random order. At 20 minutes
 of total idle time the overlay turns black. An empty cache gives a black
 screen immediately. Keyboard or pointer activity stops the service.
 
 On Arch, install the dependencies in `install.sh`, apply the dotfiles, then run
 `systemctl --user enable --now hypr-screensaver-cache.timer` and
 `systemctl --user start --no-block hypr-screensaver-cache.service`.
-The timer checks the EditTim and Rocket League FX uploads every six hours.
-It keeps up to three regular videos per channel in
-`${XDG_CACHE_HOME:-~/.cache}/hypr-screensaver`. Downloads use a single staging
-slot. Each video is limited to 720p and 288 MiB. The updater budgets 2 GiB
-including staging and checks for 10 GiB of remaining free space before each
-download. It validates the video stream before replacing an older clip.
+The timer checks Rocket League FX every six hours. It keeps the three
+latest regular videos in `${XDG_CACHE_HOME:-~/.cache}/hypr-screensaver`.
+The updater selects the highest resolution up to 1440p and 60 fps that fits
+each 1,535 MiB slot, preferring AV1 at equal resolution and frame rate.
+Three clips and one staging slot fit within 6 GiB. The updater reserves
+10 GiB of free space and validates each replacement before retiring a clip.
 
 Check refresh failures with `journalctl --user -u hypr-screensaver-cache.service`.
 Disable automatic downloads with `systemctl --user disable --now hypr-screensaver-cache.timer`.

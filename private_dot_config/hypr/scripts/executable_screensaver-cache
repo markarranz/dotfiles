@@ -8,12 +8,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
-CHANNELS = {
-    "rlfx": "UCIUlRznoQ3pjBJBbM9ZNMVg",
-    "edittim": "UC5Z-672gkYjELY_XfjPEDrg",
-}
+CHANNEL = "UCIUlRznoQ3pjBJBbM9ZNMVg"
 CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "hypr-screensaver"
-LIMIT = 288 * 1024**2
+CACHE_LIMIT = 6 * 1024**3
+# Three videos and a staging slot, leaving room for filesystem overhead.
+LIMIT = CACHE_LIMIT // 4 - 1024**2
 RESERVE = 10 * 1024**3
 YTDL = [
     "yt-dlp",
@@ -55,7 +54,7 @@ def latest(channel):
 def fetch(video, target):
     temp = CACHE / "incoming"
     used = sum(p.stat().st_size for p in CACHE.iterdir() if p.is_file())
-    if used + LIMIT > 2 * 1024**3:
+    if used + LIMIT > CACHE_LIMIT:
         raise RuntimeError("Cache size limit reached")
     if shutil.disk_usage(CACHE).free < RESERVE + LIMIT:
         raise RuntimeError("Insufficient free space for another video")
@@ -67,7 +66,9 @@ def fetch(video, target):
                 "--match-filter",
                 "live_status=not_live",
                 "-f",
-                "bv[protocol=https][height<=720][filesize<=288MiB]",
+                f"bv[protocol=https][height<=1440][fps<=60][filesize<={LIMIT}]",
+                "-S",
+                "res,fps,vcodec:av01",
                 "-o",
                 str(temp),
                 f"https://www.youtube.com/watch?v={video}",
@@ -105,51 +106,40 @@ def refresh():
     CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = (CACHE / "refresh.lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    # Six completed files plus one staging file fit within 2 GiB.
     resource.setrlimit(resource.RLIMIT_FSIZE, (LIMIT, LIMIT))
     (CACHE / "incoming").unlink(missing_ok=True)
     (CACHE / "incoming.part").unlink(missing_ok=True)
-    # Recover if interrupted between publishing and retiring a clip.
-    for name in CHANNELS:
-        clips = sorted(
-            CACHE.glob(f"{name}-*.video"), key=lambda p: p.stat().st_mtime, reverse=True
-        )
-        for clip in clips[3:]:
-            clip.unlink()
+    ids = latest(CHANNEL)
+    if not ids:
+        raise RuntimeError("No Rocket League FX uploads found")
+
+    # A new quality suffix forces a one-time upgrade of the original 720p files.
+    wanted = {CACHE / f"rlfx-{video}-qhd.video": video for video in ids}
+    stale = sorted(
+        (p for p in CACHE.glob("rlfx-*.video") if p not in wanted),
+        key=lambda p: p.stat().st_mtime,
+    )
+    while len(list(CACHE.glob("rlfx-*.video"))) > 3:
+        stale.pop(0).unlink()
     failed = False
-    for name, channel in CHANNELS.items():
+    for target, video in wanted.items():
+        if target.exists():
+            continue
         try:
-            ids = latest(channel)
-            if not ids:
-                raise RuntimeError("No uploads found")
-            wanted = {CACHE / f"{name}-{video}.video": video for video in ids}
-            stale = sorted(
-                (p for p in CACHE.glob(f"{name}-*.video") if p not in wanted),
-                key=lambda p: p.stat().st_mtime,
-            )
-            for target, video in wanted.items():
-                if target.exists():
-                    continue
-                try:
-                    fetch(video, target)
-                except (OSError, subprocess.SubprocessError) as exc:
-                    print(f"{name} {video}: {exc}", flush=True)
-                    failed = True
-                    continue
-                if stale and len(list(CACHE.glob(f"{name}-*.video"))) > 3:
-                    stale.pop(0).unlink()
-            if all(path.exists() for path in wanted):
-                for path in stale:
-                    path.unlink()
-        except (
-            OSError,
-            subprocess.SubprocessError,
-            ValueError,
-            KeyError,
-            RuntimeError,
-        ) as exc:
-            print(f"{name}: {exc}", flush=True)
+            fetch(video, target)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"{video}: {exc}", flush=True)
             failed = True
+            continue
+        old = CACHE / f"rlfx-{video}.video"
+        if old in stale:
+            stale.remove(old)
+            old.unlink()
+        elif stale and len(list(CACHE.glob("rlfx-*.video"))) > 3:
+            stale.pop(0).unlink()
+    if not failed:
+        for path in stale:
+            path.unlink()
     return int(failed)
 
 
