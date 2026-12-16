@@ -1,0 +1,8 @@
+[Unit]
+Description=Advance the desktop and lockscreen wallpaper
+After=hyprpaper.service
+Requisite=hyprpaper.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/hypr/scripts/wallpaper next

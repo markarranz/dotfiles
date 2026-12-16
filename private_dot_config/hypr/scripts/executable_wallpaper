@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+import fcntl
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CACHE = Path(os.getenv("XDG_CACHE_HOME") or HOME / ".cache") / "hypr-wallpaper"
+CURRENT = HOME / ".local/state/hypr-wallpaper/current"
+ORIGINAL = HOME / "Pictures/catppuccin.png"
+BASE = "https://assets.science.nasa.gov/dynamicimage/assets/science/missions"
+PHOTOS = {
+    "roman-orion.jpg": "rst/releases/2026/12/STScI-01M912197P56F57W76FA1F75HH.jpg",
+    "webb-cosmic-cliffs.png": "webb/science/2022/07/STScI-01GA6KKWG229B16K4Q38CH3BXS.png",
+    "roman-fornax-a.jpg": "rst/releases/2026/12/STScI-01M90ZZTSTZEH4SZN6SVCJZVN4.jpg",
+    "webb-rho-ophiuchi.png": "webb/science/2023/07/STScI-01H44AVB69N1P8RAEJ12NW2RB2.png",
+    "roman-galactic-center.jpg": "rst/releases/2026/12/STScI-01M91239P2E7R443PXVB8R7Y3H.jpg",
+    "webb-stephans-quintet.png": "webb/science/2022/07/STScI-01G8H49RQ0E48YDM8WKW9PP5XS.png",
+    "roman-abell-3128.jpg": "rst/releases/2026/12/STScI-01M8YEM6DKGDVYNZAXYC0F3DBX.jpg",
+    "webb-tarantula.png": "webb/science/2022/09/STScI-01GA76Q01D09HFEV174SVMQDMV.png",
+}
+
+
+def fetch():
+    import gi
+
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf
+
+    CACHE.mkdir(parents=True, exist_ok=True)
+    for name, asset in PHOTOS.items():
+        target = CACHE / name
+        if target.is_file():
+            continue
+        temp = target.with_suffix(".part")
+        try:
+            subprocess.run(
+                [
+                    "curl",
+                    "-fsSL",
+                    "--retry",
+                    "2",
+                    "--max-time",
+                    "45",
+                    "--max-filesize",
+                    "20971520",
+                    "-o",
+                    str(temp),
+                    f"{BASE}/{asset}?w=2560&h=2880&fit=clip&quality=90",
+                ],
+                check=True,
+            )
+            _, width, height = GdkPixbuf.Pixbuf.get_file_info(str(temp))
+            if width != 2560 or not 1440 <= height <= 2880:
+                raise ValueError(f"Unexpected size for {name}: {width}x{height}")
+            GdkPixbuf.Pixbuf.new_from_file(str(temp))
+            temp.replace(target)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def select(path):
+    link = CURRENT.with_suffix(".new")
+    link.unlink(missing_ok=True)
+    link.symlink_to(path)
+    link.replace(CURRENT)
+
+
+def rotate(action):
+    CURRENT.parent.mkdir(parents=True, exist_ok=True)
+    with CURRENT.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        images = [
+            p for p in [ORIGINAL, *(CACHE / name for name in PHOTOS)] if p.is_file()
+        ]
+        if not images:
+            return
+        current = CURRENT.resolve()
+        if action == "init":
+            if current not in images:
+                select(images[0])
+            return
+        index = images.index(current) if current in images else -1
+        target = images[(index + 1) % len(images)]
+        result = subprocess.check_output(
+            ["hyprctl", "hyprpaper", "wallpaper", f",{target},cover"],
+            text=True,
+            timeout=10,
+        )
+        if result.strip() not in ("", "ok"):
+            raise SystemExit(result)
+        active = subprocess.check_output(
+            ["hyprctl", "hyprpaper", "listactive"], text=True, timeout=5
+        ).splitlines()
+        if not active or any(not line.endswith(f": {target}") for line in active):
+            raise SystemExit("Hyprpaper did not switch every output")
+        select(target)
+
+
+if __name__ == "__main__":
+    match sys.argv[1:]:
+        case ["fetch"]:
+            fetch()
+        case ["init" | "next" as action]:
+            rotate(action)
+        case _:
+            raise SystemExit("Usage: wallpaper fetch|init|next")

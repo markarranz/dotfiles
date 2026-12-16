@@ -136,6 +136,7 @@ bind(
 bind(main_mod .. " + SHIFT + E", hl.dsp.exec_cmd("uwsm app -- " .. file_manager), "New file manager window")
 bind(main_mod .. " + B", hl.dsp.exec_cmd(focus_or_launch .. " firefox uwsm app -- " .. browser), "Focus browser")
 bind(main_mod .. " + SHIFT + B", hl.dsp.exec_cmd("uwsm app -- " .. browser), "New browser window")
+bind(main_mod .. " + W", hl.dsp.exec_cmd("systemctl --user start hypr-wallpaper.service"), "Next wallpaper")
 bind(main_mod .. " + Q", hl.dsp.window.close(), "Close window")
 bind(main_mod .. " + M", hl.dsp.exec_cmd("uwsm stop"), "Terminate session")
 bind(main_mod .. " + Escape", hl.dsp.exec_cmd("hyprlock --immediate-render"), "Lock screen")

@@ -39,7 +39,7 @@ The main config now uses native Hyprland Lua (`hyprland.lua`), with hardware-spe
 |------|---------|
 | `hyprland.lua` | Main compositor config (Lua: keybindings, rules, appearance, autostart) |
 | `hardware.lua.tmpl` | Hardware-specific overrides (monitor, gaps, blur, touchpad, screenshots) |
-| `hyprlock.conf.tmpl` | Lock screen appearance (background image, clock, input field) |
+| `hyprlock.conf` | Lock screen appearance (background image, clock, input field) |
 | `hypridle.conf` | Idle timers: dim at 2.5 min, lock at 5 min, screensaver after 5 min if still unlocked, suspend at 10 min |
 | `hyprpaper.conf` | Wallpaper assignment |
 | `hyprsunset.conf` | Color temperature schedule (6000 K daytime, 4000 K evening) |
@@ -50,6 +50,22 @@ The main config now uses native Hyprland Lua (`hyprland.lua`), with hardware-spe
 
 - **ashell** -- status bar / system panel
 - **walker** -- application launcher daemon (listens on a Unix socket)
+
+### Wallpaper rotation
+
+Press **Super+W** to advance both displays and the lockscreen. The Hyprpaper
+service starts an hourly timer. Hyprlock checks for changes every 30 seconds
+while locked. Both use the selection at `~/.local/state/hypr-wallpaper/current`.
+
+Keep the original at `~/Pictures/catppuccin.png`. Run
+`~/.config/hypr/scripts/wallpaper fetch` once on a new machine or after
+clearing the cache. The helper requests 2560-pixel-wide NASA renditions,
+keeps their aspect ratios and skips existing files. Rotation works offline
+and skips missing images. After installing the systemd units, run
+`systemctl --user daemon-reload` and `systemctl --user restart hyprpaper`.
+
+- [Roman](https://science.nasa.gov/mission/roman-space-telescope/first-images/) — Orion Nebula, Fornax A, Galactic Center and Abell 3128.
+- [Webb](https://science.nasa.gov/mission/webb/) — Cosmic Cliffs, Rho Ophiuchi, Stephan’s Quintet and Tarantula Nebula.
 
 ### Rocket League screensaver
 

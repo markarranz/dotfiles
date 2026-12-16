@@ -1,0 +1,8 @@
+[Unit]
+Description=Rotate wallpapers hourly
+PartOf=hyprpaper.service
+
+[Timer]
+OnActiveSec=1h
+OnUnitActiveSec=1h
+AccuracySec=1s
