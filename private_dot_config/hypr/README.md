@@ -51,6 +51,8 @@ The main config now uses native Hyprland Lua (`hyprland.lua`), with hardware-spe
 - **ashell** -- status bar / system panel
 - **walker** -- application launcher daemon (listens on a Unix socket)
 
+On Endy, login entries open Steam on the ASUS and Discord and ChatGPT on the LG.
+
 ### Wallpaper rotation
 
 Press **Super+W** to advance both displays and the lockscreen. The Hyprpaper

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Discord
+TryExec=hyprctl
+Exec=hyprctl dispatch "hl.dsp.exec_cmd('exec discord', { monitor = 'desc:LG Electronics LG ULTRAGEAR 107MXSK7X374' })"

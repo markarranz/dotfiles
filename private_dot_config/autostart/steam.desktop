@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Steam
+TryExec=hyprctl
+Exec=hyprctl dispatch "hl.dsp.exec_cmd('exec steam', { monitor = 'desc:ASUSTek COMPUTER INC ROG XG27AQNGV #BwAGExoPAgT/' })"

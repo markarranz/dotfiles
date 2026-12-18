@@ -24,7 +24,6 @@ end
 hl.on("hyprland.start", function()
 	hl.exec_cmd("uwsm app -- ashell")
 	hl.exec_cmd("uwsm app -- walker --gapplication-service")
-	hl.exec_cmd("uwsm app -- kitty --single-instance")
 end)
 
 hl.config({
