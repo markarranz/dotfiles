@@ -52,9 +52,7 @@ externally_modified/
 {{- end }}
 
 {{- if or (ne .chezmoi.os "linux") (ne .chezmoi.hostname "endy") }}
-.config/autostart/chatgpt.desktop
-.config/autostart/discord.desktop
-.config/autostart/steam.desktop
+.config/autostart/
 {{- end }}
 
 {{- if not .forWork }}
