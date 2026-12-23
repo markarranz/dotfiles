@@ -2,4 +2,4 @@
 Type=Application
 Name=ChatGPT
 TryExec=hyprctl
-Exec=hyprctl dispatch "hl.dsp.exec_cmd('exec chatgpt --ozone-platform=wayland', { monitor = 'desc:LG Electronics LG ULTRAGEAR 107MXSK7X374' })"
+Exec=hyprctl dispatch "hl.dsp.exec_cmd('exec chatgpt --ozone-platform=wayland', { monitor = 'desc:LG Electronics LG ULTRAGEAR 107MXFV7X195' })"
