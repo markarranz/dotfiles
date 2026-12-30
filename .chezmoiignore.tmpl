@@ -53,6 +53,7 @@ externally_modified/
 
 {{- if or (ne .chezmoi.os "linux") (ne .chezmoi.hostname "endy") }}
 .config/autostart/
+.config/systemd/user/app-discord@autostart.service.d/
 {{- end }}
 
 {{- if not .forWork }}
