@@ -1,5 +1,9 @@
 {{- if eq .chezmoi.os "linux" }}
+{{- if eq .chezmoi.hostname "endy" }}
+font_size 10.0
+{{- else }}
 font_size 12.0
+{{- end }}
 hide_window_decorations yes
 listen_on unix:@mykitty
 {{- else if eq .chezmoi.os "darwin" }}
